@@ -895,12 +895,12 @@ class LimitService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val title = if (wasCrashed) "⚠️ Crash Accessibilité détecté" else "⚠️ Protection Custos interrompue"
+        val title = if (wasCrashed) "⚠️ Crash Accessibilité détecté" else "⚠️ Protection Custos Supremus interrompue"
         val text = "Le service d'accessibilité a été arrêté. Appuyez ici pour le réactiver."
         val bigText = if (wasCrashed) {
-            "Le service d'accessibilité Custos s'est arrêté suite à un plantage. Touchez cette notification pour ouvrir les Paramètres, puis désactivez et réactivez l'interrupteur Custos."
+            "Le service d'accessibilité Custos Supremus s'est arrêté suite à un plantage. Touchez cette notification pour ouvrir les Paramètres, puis désactivez et réactivez l'interrupteur Custos Supremus."
         } else {
-            "Le service d'accessibilité Custos ne répond plus ou a été désactivé par le système. Touchez cette notification pour ouvrir les Paramètres et réactiver la protection."
+            "Le service d'accessibilité Custos Supremus ne répond plus ou a été désactivé par le système. Touchez cette notification pour ouvrir les Paramètres et réactiver la protection."
         }
 
         val notif = NotificationCompat.Builder(this, CHOICE_CHANNEL_ID)
@@ -1057,7 +1057,7 @@ class LimitService : Service() {
 
         val choiceChannel = NotificationChannel(
             CHOICE_CHANNEL_ID,
-            "Custos choices",
+            "Custos Supremus choices",
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
             description = "Action prompts when an app becomes blocked"
@@ -1068,7 +1068,7 @@ class LimitService : Service() {
 
     private fun buildNotification(text: String): Notification {
         return NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("Custos")
+            .setContentTitle("Custos Supremus")
             .setContentText(text)
             .setSmallIcon(android.R.drawable.ic_lock_idle_lock)
             .setOngoing(true)

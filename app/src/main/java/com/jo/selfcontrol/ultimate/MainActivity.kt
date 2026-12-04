@@ -4431,7 +4431,7 @@ class MainActivity : Activity() {
         container.addView(buildPage(allHelp[0]))
 
         val dialog = AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog)
-            .setTitle("How Custos Works")
+            .setTitle("How Custos Supremus Works")
             .setView(container)
             .setPositiveButton("Next") { _, _ -> }
             .setNegativeButton("Close", null)
@@ -5034,7 +5034,7 @@ class MainActivity : Activity() {
         if (AppWatcherService.serviceInstance == null) {
             Toast.makeText(
                 this,
-                "First enable Custos's accessibility service in Settings.",
+                "First enable Custos Supremus's accessibility service in Settings.",
                 Toast.LENGTH_LONG
             ).show()
             return

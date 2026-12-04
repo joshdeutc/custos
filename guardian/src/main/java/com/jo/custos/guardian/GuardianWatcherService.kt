@@ -51,8 +51,10 @@ class GuardianWatcherService : AccessibilityService() {
         )
 
         private val PROTECTED_TARGETS = setOf(
-            "Custos", "custos", "SelfControl", "selfcontrol", "Self control", "Self Control",
-            "Custos Guardian", "Guardian", "guardian",
+            "Custos Supremus", "custos supremus",
+            "Custos Supremus Guardian", "custos supremus guardian",
+            "Custos Guardian", "custos guardian",
+            "SelfControl", "selfcontrol", "Self control", "Self Control",
             "com.jo.selfcontrol.ultimate", "com.jo.custos.guardian"
         )
 
