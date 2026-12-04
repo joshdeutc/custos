@@ -23,6 +23,7 @@ Pour le contexte technique complet, la liste des téléphones connectés et l'hi
 4. **TIME-LOCK GITHUB RESPECTÉ (2H MINIMUM)** : Tout build de release officiel de Guardian doit obligatoirement passer par `.github/workflows/release.yml` sous le Wait Timer configuré dans l'environnement GitHub `production`.
 5. **PÉRIMÈTRE PRIVÉ** : Ne jamais toucher aux WebViews personnalisées (`notubeplayer`), chats privés, applications de rencontre ou réseaux sociaux.
 6. **IMMUNITÉ SYSTÈME ABSOLUE (Anti-Bootloop)** : Ne **JAMAIS** masquer (`setApplicationHidden`) ou suspendre (`setPackagesSuspended`) une application système (`FLAG_SYSTEM` ou `FLAG_UPDATED_SYSTEM_APP`) ni un composant critique du framework Android (notamment `com.google.android.permissioncontroller` / `com.android.permissioncontroller`). Voir [docs/POST_MORTEM_BOOTLOOP_20261101.md](docs/POST_MORTEM_BOOTLOOP_20261101.md).
+7. **POLITIQUE ZÉRO-TRACE (Releases, Artefacts CI & PC local)** : Voir [docs/POLITIQUE_ZERO_TRACE_APK_ET_RELEASES.md](docs/POLITIQUE_ZERO_TRACE_APK_ET_RELEASES.md). Interdiction d'`actions/upload-artifact` sur les APK signés, purge automatique des anciennes releases/tags/artefacts CI, et suppression immédiate sur le PC de tout APK release téléchargé ou généré.
 
 ---
 
