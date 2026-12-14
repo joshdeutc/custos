@@ -176,4 +176,43 @@ class ConfigManagerTest {
         assertTrue(ConfigManager.isInAllowedWindow(119, start, end))     // 01:59 is allowed
         assertFalse(ConfigManager.isInAllowedWindow(120, start, end))    // 02:00 is not allowed
     }
+
+    @Test
+    fun testFromJsonStringRejectsGranularSingleRulePayloads() {
+        val singleLimitJson = ConfigManager.appLimitToJson(createAppLimit("com.test.app", 15)).toString()
+        val singleCurfewJson = ConfigManager.periodBlockRuleToJson(
+            ConfigManager.PeriodBlockRule(listOf("com.test.app"), 0, 480)
+        ).toString()
+        val singleInstallJson = ConfigManager.installBlockGroupToJson(
+            ConfigManager.InstallBlockGroup("Browsers", listOf("com.android.chrome"))
+        ).toString()
+
+        org.junit.Assert.assertNull(
+            "Single AppLimit payload must not parse as an empty full Config",
+            ConfigManager.fromJsonString(singleLimitJson)
+        )
+        org.junit.Assert.assertNull(
+            "Single PeriodBlockRule payload must not parse as an empty full Config",
+            ConfigManager.fromJsonString(singleCurfewJson)
+        )
+        org.junit.Assert.assertNull(
+            "Single InstallBlockGroup payload must not parse as an empty full Config",
+            ConfigManager.fromJsonString(singleInstallJson)
+        )
+        org.junit.Assert.assertNull(
+            "Blank payload must return null",
+            ConfigManager.fromJsonString("")
+        )
+
+        val validFullJson = ConfigManager.configToJsonString(
+            ConfigManager.Config(
+                limits = listOf(createAppLimit("com.test.app", 15)),
+                periodBlocks = listOf(ConfigManager.PeriodBlockRule(listOf("com.test.app"), 0, 480))
+            )
+        )
+        val parsed = ConfigManager.fromJsonString(validFullJson)
+        org.junit.Assert.assertNotNull(parsed)
+        assertEquals(1, parsed!!.limits.size)
+        assertEquals(1, parsed.periodBlocks.size)
+    }
 }
