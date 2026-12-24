@@ -156,7 +156,12 @@ class LimitService : Service() {
             checkA11YReEnable()
             checkA11yHealth()
 
-            enforceLimit()
+            val pm = getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+            if (pm?.isInteractive == false) {
+                // Skip foreground usage accumulation while screen is off
+            } else {
+                enforceLimit()
+            }
             checkLimitsAndDelayHandler.postDelayed(this, ENFORCE_INTERVAL_MS)
         }
     }
@@ -627,9 +632,13 @@ class LimitService : Service() {
      */
     private fun enforceCurfewNotificationMuting() {
         if (periodBlockRules.isEmpty()) {
-            for (pkg in curfewMutedApps.toList()) {
-                ensureNotificationUnmuted(pkg)
+            val candidates = curfewMutedApps.toSet() + BlockedNotificationManager.getCurrentlyMutedBySelfControl(this)
+            for (pkg in candidates) {
                 curfewMutedApps.remove(pkg)
+                if (!isAppBlocked(pkg)) {
+                    ensureNotificationUnmuted(pkg)
+                    onAppFullyUnblocked(pkg)
+                }
             }
             return
         }
@@ -669,14 +678,15 @@ class LimitService : Service() {
             }
         }
 
-        // Unmute apps whose curfew ended
-        for (pkg in curfewMutedApps.toList()) {
+        // Unmute apps whose curfew ended (including persisted muted apps after restart)
+        val unmuteCandidates = curfewMutedApps.toSet() + BlockedNotificationManager.getCurrentlyMutedBySelfControl(this)
+        for (pkg in unmuteCandidates) {
             if (pkg !in shouldBeMuted) {
                 curfewMutedApps.remove(pkg)
-                Log.i(TAG, "Curfew ended: unmuted notifications for $pkg")
                 if (!isAppBlocked(pkg)) {
                     ensureNotificationUnmuted(pkg)
                     onAppFullyUnblocked(pkg)
+                    Log.i(TAG, "Curfew ended: unmuted notifications for $pkg")
                 }
             }
         }
@@ -935,11 +945,12 @@ class LimitService : Service() {
             for (pkg in oldPackages - newPackages) {
                 limitsByPackage.remove(pkg)
                 usageToday.remove(pkg)
-                if (pkg in suspendedApps) {
+                if (pkg in suspendedApps && !isAppBlocked(pkg)) {
                     suspendedApps.remove(pkg)
                     AppWatcherService.blockedApps.remove(pkg)
                     DeviceOwnerHelper.unsuspendApp(this, pkg)
                     ensureNotificationUnmuted(pkg)
+                    onAppFullyUnblocked(pkg)
                     Log.i(TAG, "🔓 Config reload — $pkg removed, unblocked")
                 }
                 changed = true

@@ -24,9 +24,14 @@ class ZoomableCanvasView @JvmOverloads constructor(
     var zoomedCircle: FeatureCircleView? = null
         private set
 
+    var onZoomStateChanged: ((Boolean) -> Unit)? = null
+
     data class CircleBounds(val leftMargin: Int, val topMargin: Int, val width: Int, val height: Int)
     private val initialBoundsMap = mutableMapOf<FeatureCircleView, CircleBounds>()
+    private var hubCircle: FeatureCircleView? = null
     private var zoomAnimator: ValueAnimator? = null
+    private var lineAnimator: ValueAnimator? = null
+    private var pendingLineDrawRunnable: Runnable? = null
 
     // Saved original layout params for zoom-out restore
     private var savedLeftMargin = 0
@@ -43,19 +48,19 @@ class ZoomableCanvasView @JvmOverloads constructor(
     private var isFloating = false
 
     private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#CCCCCC")
-        strokeWidth = 2f
+        color = Color.parseColor("#5C1D28")
+        strokeWidth = 3f
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
     }
 
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.parseColor("#AAAAAA")
+        color = Color.parseColor("#EF4444")
         style = Paint.Style.FILL
     }
 
     init {
-        setBackgroundColor(Color.WHITE)
+        setBackgroundColor(Color.parseColor("#09090B"))
         clipChildren = false
         setWillNotDraw(false)
     }
@@ -68,23 +73,23 @@ class ZoomableCanvasView @JvmOverloads constructor(
     private fun drawConnectionLines(canvas: Canvas) {
         if (lineDrawProgress <= 0f) return
 
-        val circles = mutableListOf<FeatureCircleView>()
+        val hub = hubCircle ?: return
+        val satellites = mutableListOf<FeatureCircleView>()
         for (i in 0 until childCount) {
             val child = getChildAt(i)
-            if (child is FeatureCircleView) {
-                circles.add(child)
+            if (child is FeatureCircleView && child !== hub) {
+                satellites.add(child)
             }
         }
-        if (circles.size < 2) return
+        if (satellites.isEmpty()) return
 
-        val hub = circles[0]
         val hx = hub.x + hub.width / 2f
         val hy = hub.y + hub.height / 2f
         val hubRadius = Math.min(hub.width, hub.height) / 2f
 
-        val satelliteCount = circles.size - 1
-        for (i in 1 until circles.size) {
-            val sat = circles[i]
+        val satelliteCount = satellites.size
+        for (lineIndex in 0 until satelliteCount) {
+            val sat = satellites[lineIndex]
             val sx = sat.x + sat.width / 2f
             val sy = sat.y + sat.height / 2f
             val satRadius = Math.min(sat.width, sat.height) / 2f
@@ -104,7 +109,6 @@ class ZoomableCanvasView @JvmOverloads constructor(
             val edgeEndX = sx - ux * satRadius
             val edgeEndY = sy - uy * satRadius
 
-            val lineIndex = i - 1
             val lineStart = lineIndex.toFloat() / satelliteCount
             val lineEnd = (lineIndex + 1).toFloat() / satelliteCount
             val localProgress = ((lineDrawProgress - lineStart) / (lineEnd - lineStart)).coerceIn(0f, 1f)
@@ -218,7 +222,7 @@ class ZoomableCanvasView @JvmOverloads constructor(
                 for (i in 0 until childCount) {
                     val child = getChildAt(i)
                     if (child is FeatureCircleView) {
-                        val isHub = circleIdx == 0
+                        val isHub = child === hubCircle
                         val ampY = if (isHub) hubAmpY else satAmpY
                         val ampX = if (isHub) hubAmpX else satAmpX
 
@@ -275,6 +279,9 @@ class ZoomableCanvasView @JvmOverloads constructor(
     override fun addView(child: View?, index: Int, params: android.view.ViewGroup.LayoutParams?) {
         super.addView(child, index, params)
         if (child is FeatureCircleView && params is LayoutParams) {
+            if (hubCircle == null) {
+                hubCircle = child
+            }
             initialBoundsMap[child] = CircleBounds(params.leftMargin, params.topMargin, params.width, params.height)
         }
     }
@@ -293,6 +300,12 @@ class ZoomableCanvasView @JvmOverloads constructor(
     fun zoomInto(circle: FeatureCircleView) {
         if (zoomedCircle == circle) return
 
+        // Cancel any pending/running line animations before zooming in
+        pendingLineDrawRunnable?.let { removeCallbacks(it) }
+        pendingLineDrawRunnable = null
+        lineAnimator?.cancel()
+        lineAnimator = null
+
         // If another circle was previously zoomed, clean it up immediately
         val prevCircle = zoomedCircle
         if (prevCircle != null && prevCircle != circle) {
@@ -307,10 +320,15 @@ class ZoomableCanvasView @JvmOverloads constructor(
             prevLp.width = prevBounds.width
             prevLp.height = prevBounds.height
             prevCircle.layoutParams = prevLp
+            prevCircle.translationX = 0f
+            prevCircle.translationY = 0f
+            prevCircle.scaleX = 1f
+            prevCircle.scaleY = 1f
             prevCircle.alpha = 0f
         }
 
         zoomedCircle = circle
+        onZoomStateChanged?.invoke(true)
         stopFloatingAnimation(animateToZero = true)
 
         val initialBounds = getOrSaveInitialBounds(circle)
@@ -336,7 +354,8 @@ class ZoomableCanvasView @JvmOverloads constructor(
         }
 
         // Fade out lines
-        ValueAnimator.ofFloat(lineDrawProgress, 0f).apply {
+        lineAnimator?.cancel()
+        lineAnimator = ValueAnimator.ofFloat(lineDrawProgress, 0f).apply {
             duration = 250
             addUpdateListener { lineDrawProgress = it.animatedValue as Float; invalidate() }
             start()
@@ -436,7 +455,7 @@ class ZoomableCanvasView @JvmOverloads constructor(
                     circle.layoutParams = lp
                     circle.morphProgress = 0f
 
-                    // Ensure ALL circles are clean and restored
+                    // Ensure ALL circles are clean and restored (exact position, scale, translation)
                     for (i in 0 until childCount) {
                         val child = getChildAt(i)
                         if (child is FeatureCircleView) {
@@ -450,14 +469,21 @@ class ZoomableCanvasView @JvmOverloads constructor(
                             clp.width = bounds.width
                             clp.height = bounds.height
                             child.layoutParams = clp
-                            child.animate().alpha(1f).setDuration(350).start()
+                            child.translationX = 0f
+                            child.translationY = 0f
+                            child.scaleX = 1f
+                            child.scaleY = 1f
+                            child.animate().alpha(1f).setDuration(300).start()
                         }
                     }
 
-                    // Step 3: Draw lines AFTER circles are visible and in position
-                    postDelayed({
-                        ValueAnimator.ofFloat(0f, 1f).apply {
-                            duration = 600
+                    // Step 3: Draw lines AFTER circles are visible and in exact position
+                    pendingLineDrawRunnable?.let { removeCallbacks(it) }
+                    val runnable = Runnable {
+                        if (zoomedCircle != null) return@Runnable
+                        lineAnimator?.cancel()
+                        lineAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+                            duration = 450
                             interpolator = DecelerateInterpolator(1.5f)
                             addUpdateListener {
                                 lineDrawProgress = it.animatedValue as Float
@@ -465,12 +491,17 @@ class ZoomableCanvasView @JvmOverloads constructor(
                             }
                             addListener(object : AnimatorListenerAdapter() {
                                 override fun onAnimationEnd(animation: Animator) {
-                                    startFloatingAnimation()
+                                    if (zoomedCircle == null) {
+                                        startFloatingAnimation()
+                                    }
                                 }
                             })
                             start()
                         }
-                    }, 400)
+                    }
+                    pendingLineDrawRunnable = runnable
+                    postDelayed(runnable, 280)
+                    onZoomStateChanged?.invoke(false)
                 }
             })
             start()
@@ -510,6 +541,7 @@ class ZoomableCanvasView @JvmOverloads constructor(
         }
 
         zoomedCircle = null
+        onZoomStateChanged?.invoke(false)
         animationStarted = true
         lineDrawProgress = 1f
         invalidate()
