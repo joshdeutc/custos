@@ -171,6 +171,11 @@ class LimitService : Service() {
         Log.i(TAG, "🚀 LimitService onCreate")
         serviceStartTimeMs = System.currentTimeMillis()
         instance = this
+        // Call startForeground() immediately to avoid ForegroundServiceDidNotStartInTimeException
+        // on slow devices / cold boots right after an app update.
+        createNotificationChannel()
+        startForeground(NOTIFICATION_ID, buildNotification("Starting..."))
+        isRunning = true
         GuardianClient.init(this)
         RemoteDiagServer.start(this)
 
@@ -243,9 +248,6 @@ class LimitService : Service() {
         WhitelistManager.enforce(this)
         registerPackageAddedReceiver()
 
-        createNotificationChannel()
-        startForeground(NOTIFICATION_ID, buildNotification("Starting..."))
-        isRunning = true
         WatchdogReceiver.schedule(this)
         DailyResetReceiver.schedule(this)
         currentlyMutedBySelfControl.clear()
